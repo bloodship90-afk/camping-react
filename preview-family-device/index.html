@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>가족 기기 등록 미리보기</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:20px;background:#eef3ed;color:#123e33;font-family:system-ui,sans-serif}main{width:min(100%,520px);background:white;border:1px solid #c9dbcd;border-radius:20px;padding:clamp(22px,6vw,38px);box-shadow:0 10px 30px #123e3318}small{display:inline-block;padding:5px 10px;border-radius:10px;background:#e3ecdd;font-size:1em}h1{margin:18px 0 12px;font-size:clamp(26px,8vw,35px)}p{line-height:1.6}button,input{min-height:52px;width:100%;border-radius:10px;font:inherit}button{border:0;color:#fff;background:#174738;font-weight:700;padding:10px;cursor:pointer}input{border:1px solid #91ae9d;margin:8px 0 14px;padding:10px;color:#123e33}button:focus-visible,input:focus-visible{outline:3px solid #497b56;outline-offset:3px}#result[hidden]{display:none}.notice{border-top:1px solid #c9dbcd;padding-top:12px;color:#385347}
+</style></head><body><main><small>테스트 화면 · 실제 등록 안 됨</small><h1>가족 기기 등록</h1><p>평소 현황판을 보는 브라우저에서 한 번만 등록해 주세요.</p><button id="register" type="button">이 브라우저 등록하기</button><section id="result" hidden><p>아래 예시 번호로 복사 버튼을 시험해볼 수 있어요.</p><label for="code">예시 등록번호</label><input id="code" value="EXAMPLE-CODE-1234" readonly><button id="copy" type="button">등록번호 복사</button><p id="status" aria-live="polite">실제 등록번호는 운영 등록 화면에서 발급돼요.</p></section><p class="notice">테스트 화면은 Firebase에 연결하지 않으며 실제 예약 정보나 계정을 조회하거나 저장하지 않아요.</p></main>
+<script>
+const reg=document.querySelector('#register'), result=document.querySelector('#result'), code=document.querySelector('#code'), status=document.querySelector('#status');
+reg.addEventListener('click',()=>{result.hidden=false;reg.hidden=true;code.focus()});
+document.querySelector('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(code.value);status.textContent='예시 번호를 복사했어요.'}catch{code.select();status.textContent='선택된 예시 번호를 직접 복사해 주세요.'}});
+</script></body></html>
