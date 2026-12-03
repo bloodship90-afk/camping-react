@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import AnalyticsPage from "./components/AnalyticsPage.jsx";
+import DeviceAccessGate, {
+  DeviceRegistration,
+} from "./components/DeviceAccessGate.jsx";
+import {
+  isPermissionDenied,
+  normalizeDeviceAccessMode,
+} from "./firebase/deviceAuth.js";
 import Layout from "./components/Layout.jsx";
 import ReservationBoard from "./components/ReservationBoard.jsx";
 import ReservationList from "./components/ReservationList.jsx";
@@ -318,7 +325,27 @@ export function CampingApp({ store }) {
     </Layout>
   );
 }
-export default function App() {
+function Dashboard({ protectedUid }) {
   const store = useStore();
+  if (protectedUid && isPermissionDenied(store.error))
+    return <DeviceRegistration uid={protectedUid} />;
   return <CampingApp store={store} />;
+}
+
+export default function App() {
+  const mode = normalizeDeviceAccessMode(
+    import.meta.env.VITE_DEVICE_ACCESS_MODE ||
+      (import.meta.env.PROD ? "enroll" : "legacy"),
+  );
+  const enrollmentOnly =
+    new URLSearchParams(window.location.search).get("register-device") === "1";
+  if (demo || mode === "legacy" || (mode === "enroll" && !enrollmentOnly))
+    return <Dashboard />;
+  if (mode === "invalid")
+    return <p role="alert">가족 기기 등록 설정을 확인해 주세요.</p>;
+  return (
+    <DeviceAccessGate enrollmentOnly={enrollmentOnly}>
+      {(uid) => <Dashboard key={uid} protectedUid={uid} />}
+    </DeviceAccessGate>
+  );
 }

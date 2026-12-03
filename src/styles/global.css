@@ -1293,3 +1293,58 @@ summary {
     transition: none !important;
   }
 }
+
+.device-registration {
+  display: grid;
+  justify-items: center;
+  padding: 24px 0;
+}
+
+.device-registration__card {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 430px);
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.device-registration__card h1 {
+  color: var(--accent);
+  font-size: 24px;
+}
+
+.device-registration__card input,
+.device-registration__card button {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  font: inherit;
+  border-radius: 8px;
+}
+
+.device-registration__card input {
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--text-muted);
+}
+
+.device-registration__card button {
+  color: var(--bg);
+  background: var(--accent);
+  border: 0;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.device-registration__card button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.device-registration__card a {
+  color: var(--accent);
+}

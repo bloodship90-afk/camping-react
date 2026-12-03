@@ -49,6 +49,7 @@ export function useReservations() {
       },
       (err) => {
         ready.current = false;
+        setReservations({});
         setLoaded(false);
         setLoading(false);
         setError(err);
