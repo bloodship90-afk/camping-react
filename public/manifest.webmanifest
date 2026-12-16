@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "포레스트소울 캠핑장 예약 현황판",
+  "short_name": "포레스트소울",
+  "description": "주간 예약과 오늘 입실할 사이트를 확인하고 매일 아침 브리핑을 받으세요.",
+  "lang": "ko-KR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f1923",
+  "theme_color": "#0f1923",
+  "icons": [
+    { "src": "/camp-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/camp-512.png", "type": "image/png", "sizes": "512x512" },
+    {
+      "src": "/camp-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
+  ]
+}
