@@ -4,6 +4,8 @@ import App from "./App.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import "./styles/global.css";
 import "./styles/dashboard.css";
+import { startBriefing } from "./utils/pushClient.js";
+if (import.meta.env.PROD) startBriefing();
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <ErrorBoundary>

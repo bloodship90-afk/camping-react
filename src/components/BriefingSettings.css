@@ -1,0 +1,78 @@
+.briefing {
+  margin: auto;
+  width: min(408px, calc(100vw - 28px));
+  max-height: calc(100dvh - 32px);
+  padding: 21px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  background: var(--surface);
+  border-radius: 18px;
+  overscroll-behavior: contain;
+  font-size: 14px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.briefing::backdrop {
+  background: #04121ec9;
+}
+.briefing-head,
+.briefing-preview div,
+.briefing-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.briefing-head {
+  justify-content: space-between;
+}
+.briefing-head h2 {
+  font-size: 21px;
+}
+.briefing-head button {
+  font-size: 13px;
+}
+.briefing > p,
+.briefing section p {
+  color: #acc4d6;
+  font-size: 13px;
+}
+.briefing-preview {
+  margin: 18px 0;
+  background: var(--bg);
+  border-radius: 13px;
+  padding: 14px;
+}
+.briefing-preview strong {
+  color: var(--accent);
+  font-size: 13px;
+}
+.briefing-preview img {
+  border-radius: 9px;
+}
+.briefing-preview p {
+  white-space: pre-line;
+  line-height: 1.9;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.briefing h3 {
+  font-size: 14px;
+  margin: 16px 0 6px;
+}
+.briefing section button {
+  min-height: 44px;
+}
+.briefing-action {
+  flex: 1;
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--bg);
+  font-weight: 700;
+}
+.briefing [role="alert"] {
+  color: #ffd2a7;
+  margin-top: 12px;
+}
+.briefing [role="status"] {
+  margin-top: 12px;
+}

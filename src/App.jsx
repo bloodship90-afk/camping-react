@@ -8,6 +8,8 @@ import {
   normalizeDeviceAccessMode,
 } from "./firebase/deviceAuth.js";
 import Layout from "./components/Layout.jsx";
+import BriefingSettings from "./components/BriefingSettings.jsx";
+import { koreaDate } from "./utils/briefing.js";
 import ReservationBoard from "./components/ReservationBoard.jsx";
 import ReservationList from "./components/ReservationList.jsx";
 import KakaoParserPanel from "./components/KakaoParserPanel.jsx";
@@ -37,6 +39,31 @@ export function CampingApp({ store }) {
     [captureRequest, setCaptureRequest] = useState(0);
   const [showMessage, setShowMessage] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState(null);
+  useEffect(() => {
+    function offer(event) {
+      event.preventDefault();
+      setInstallPrompt(event);
+    }
+    const installed = () => setInstallPrompt(null);
+    function openToday(event) {
+      if (event.data?.type === "open-briefing") {
+        setSelectedDate(koreaDate());
+        setTab("chart");
+        setMenuOpen(false);
+        setSettings(false);
+      }
+    }
+    window.addEventListener("beforeinstallprompt", offer);
+    window.addEventListener("appinstalled", installed);
+    navigator.serviceWorker?.addEventListener("message", openToday);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", offer);
+      window.removeEventListener("appinstalled", installed);
+      navigator.serviceWorker?.removeEventListener("message", openToday);
+    };
+  }, []);
   const menu = useRef(null);
   const records = useMemo(
     () => inspectReservations(store.reservations),
@@ -160,6 +187,14 @@ export function CampingApp({ store }) {
             onClick={() => add("A1", selectedDate || today)}
           >
             + 예약 추가
+          </button>
+          <button
+            onClick={() => {
+              closeMenu();
+              setSettings(true);
+            }}
+          >
+            앱 설치 · 아침 브리핑
           </button>
           <button
             disabled={!store.loaded}
@@ -308,6 +343,17 @@ export function CampingApp({ store }) {
             </p>
           ))}
       </section>
+      {settings && (
+        <BriefingSettings
+          prompt={installPrompt}
+          clearPrompt={() => setInstallPrompt(null)}
+          reservations={store.loaded ? store.reservations : null}
+          onClose={() => {
+            setSettings(false);
+            menu.current?.querySelector("button")?.focus();
+          }}
+        />
+      )}
       {modal && (
         <ReservationModal
           key={modal.key || "new"}
