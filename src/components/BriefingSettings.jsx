@@ -19,6 +19,7 @@ export default function BriefingSettings({
 }) {
   const dialog = useRef(null);
   const [installed, setInstalled] = useState(isStandalone);
+  const [publicKey, setPublicKey] = useState(null);
   const [enabled, setEnabled] = useState(false);
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
@@ -43,8 +44,10 @@ export default function BriefingSettings({
       return;
     }
     pushStatus()
-      .then((active) => {
-        if (live) setEnabled(active);
+      .then((status) => {
+        if (!live) return;
+        setPublicKey(status.publicKey);
+        setEnabled(status.enabled);
       })
       .catch(() => {
         if (live)
@@ -75,7 +78,7 @@ export default function BriefingSettings({
         setEnabled(false);
         setMessage("이 기기에서 알림을 껐습니다.");
       } else {
-        await enablePush();
+        await enablePush(publicKey);
         setEnabled(true);
         setMessage("매일 오전 8시대에 이 기기로 보내 드립니다.");
       }
@@ -145,6 +148,14 @@ export default function BriefingSettings({
               이 브라우저에서는 푸시 알림을 사용할 수 없습니다. 최신 Chrome이나
               iOS 16.4 이상 홈 화면 앱에서 열어 주세요.
             </p>
+          ) : !publicKey ? (
+            !reason && (
+              <p>
+                {busy
+                  ? "알림 설정 확인 중…"
+                  : "아침 알림을 준비하고 있습니다. 지금은 위에서 오늘의 브리핑을 확인할 수 있습니다."}
+              </p>
+            )
           ) : Notification.permission === "denied" ? (
             <p>
               기기 설정에서 포레스트소울 또는 이 사이트의 알림을 허용한 뒤 다시

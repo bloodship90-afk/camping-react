@@ -39,22 +39,24 @@ export function startBriefing() {
 }
 
 export async function pushStatus() {
-  if (Notification.permission !== "granted") return false;
-  const sw = await worker();
-  const sub = await sw.pushManager.getSubscription();
-  return sub ? request("status", sub) : false;
-}
-
-export async function enablePush() {
-  // iOS requires the permission request to start in the button's click handler.
-  if ((await Notification.requestPermission()) !== "granted")
-    throw new Error("이 기기에서 알림을 허용해 주세요.");
   const result = await fetch(path, {
     cache: "no-store",
     signal: AbortSignal.timeout(12000),
   });
-  if (!result.ok) throw new Error("알림 서버 설정이 아직 완료되지 않았습니다.");
-  const { publicKey } = await result.json();
+  if (result.status === 503) return { publicKey: null, enabled: false };
+  const { publicKey } = result.ok ? await result.json() : {};
+  if (!publicKey) throw new Error("알림 서버 상태를 확인하지 못했습니다.");
+  if (Notification.permission !== "granted")
+    return { publicKey, enabled: false };
+  const sw = await worker();
+  const sub = await sw.pushManager.getSubscription();
+  return { publicKey, enabled: sub ? await request("status", sub) : false };
+}
+
+export async function enablePush(publicKey) {
+  // iOS requires the permission request to start in the button's click handler.
+  if ((await Notification.requestPermission()) !== "granted")
+    throw new Error("이 기기에서 알림을 허용해 주세요.");
   const key = Uint8Array.from(
     atob(publicKey.replace(/-/g, "+").replace(/_/g, "/") + "="),
     (c) => c.charCodeAt(0),
