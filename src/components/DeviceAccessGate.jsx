@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { enrollDevice, getDeviceAuth } from "../firebase/deviceAuth.js";
+import { bindExistingPush } from "../utils/pushClient.js";
 
 export function DeviceRegistration({ uid, loading, error, create }) {
   const [copied, setCopied] = useState(false);
@@ -69,7 +70,9 @@ export function DeviceRegistration({ uid, loading, error, create }) {
 export function AutoEnrollDuringTransition({ children }) {
   useEffect(() => {
     try {
-      enrollDevice(getDeviceAuth()).catch(() => {});
+      enrollDevice(getDeviceAuth())
+        .then((user) => bindExistingPush(user))
+        .catch(() => {});
     } catch {
       // The existing public dashboard remains usable while enrollment is staged.
     }
@@ -113,6 +116,7 @@ export default function DeviceAccessGate({ enrollmentOnly, children }) {
             if (active) {
               hadUser = true;
               setState({ loading: false, uid: user.uid, error: false });
+              bindExistingPush(user).catch(() => {});
             }
           })
           .catch(() => {

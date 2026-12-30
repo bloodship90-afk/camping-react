@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  bindExistingPush,
   disablePush,
   enablePush,
   pushStatus,
@@ -70,4 +71,24 @@ it("leaves a denied device alone", async () => {
   await expect(enablePush(publicKey)).rejects.toThrow("허용");
   expect(b.fetch).not.toHaveBeenCalled();
   expect(b.pushManager.subscribe).not.toHaveBeenCalled();
+});
+
+it("binds only a local existing push subscription after anonymous enrollment", async () => {
+  const b = browser("granted");
+  vi.stubGlobal("isSecureContext", true);
+  vi.stubGlobal("PushManager", function () {});
+  const user = {
+    isAnonymous: true,
+    getIdToken: vi.fn().mockResolvedValue("synthetic-id-token"),
+  };
+  expect(await bindExistingPush(user)).toBe(true);
+  expect(b.actions).toEqual(["bind"]);
+  expect(b.fetch.mock.calls[0][1].headers.Authorization).toBe(
+    "Bearer synthetic-id-token",
+  );
+  expect(b.requestPermission).not.toHaveBeenCalled();
+  expect(b.pushManager.subscribe).not.toHaveBeenCalled();
+  b.pushManager.getSubscription.mockResolvedValue(null);
+  expect(await bindExistingPush(user)).toBe(false);
+  expect(b.actions).toEqual(["bind"]);
 });

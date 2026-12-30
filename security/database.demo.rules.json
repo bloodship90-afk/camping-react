@@ -1,0 +1,14 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "reservations": {
+      ".read": "auth != null && ((auth.uid === 'FamilyTestA') || auth.uid === 'BriefingServiceTest')",
+      ".write": "auth != null && (auth.uid === 'FamilyTestA')"
+    },
+    "briefingSubscriptions": {
+      ".read": "auth != null && auth.uid === 'BriefingServiceTest'",
+      ".write": "auth != null && auth.uid === 'BriefingServiceTest'"
+    }
+  }
+}

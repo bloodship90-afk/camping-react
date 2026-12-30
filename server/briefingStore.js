@@ -73,11 +73,13 @@ export function deviceId(sub, keys) {
     .update(sub.keys.auth)
     .digest("hex");
 }
-export function seal(sub, keys) {
+export function seal(sub, keys, ownerUid = null) {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", keys.encryption, iv);
   const cipherText = Buffer.concat([
-    cipher.update(JSON.stringify(sub)),
+    cipher.update(
+      JSON.stringify({ ...sub, ...(ownerUid ? { ownerUid } : {}) }),
+    ),
     cipher.final(),
   ]);
   return Buffer.concat([iv, cipher.getAuthTag(), cipherText]).toString(
@@ -94,29 +96,49 @@ export function unseal(value, id, keys) {
       buf.subarray(0, 12),
     );
     decipher.setAuthTag(buf.subarray(12, 28));
-    const sub = safeSubscription(
-      JSON.parse(
-        Buffer.concat([
-          decipher.update(buf.subarray(28)),
-          decipher.final(),
-        ]).toString(),
-      ),
+    const decoded = JSON.parse(
+      Buffer.concat([
+        decipher.update(buf.subarray(28)),
+        decipher.final(),
+      ]).toString(),
     );
-    return sub && deviceId(sub, keys) === id ? sub : null;
+    const sub = safeSubscription(decoded);
+    if (!sub || deviceId(sub, keys) !== id) return null;
+    if (
+      decoded.ownerUid != null &&
+      !/^[A-Za-z0-9_-]{1,128}$/.test(decoded.ownerUid)
+    )
+      return null;
+    return {
+      ...sub,
+      ...(decoded.ownerUid ? { ownerUid: decoded.ownerUid } : {}),
+    };
   } catch {
     return null;
   }
 }
 
-export function makeStore(dbUrl) {
+export function makeStore(dbUrl, token = null) {
   const base = new URL(dbUrl);
   if (base.protocol !== "https:") throw new Error("Invalid database URL");
+  if (
+    token &&
+    (base.hostname !==
+      "fswc-2f9e2-default-rtdb.asia-southeast1.firebasedatabase.app" ||
+      base.port ||
+      base.username ||
+      base.password)
+  )
+    throw new Error("Unexpected authenticated database destination");
   const request = async (path, method = "GET", value, headers = {}) => {
-    const res = await fetch(new URL("/" + path + ".json", base), {
+    const url = new URL("/" + path + ".json", base);
+    if (token) url.searchParams.set("auth", token);
+    const res = await fetch(url, {
       method,
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(value),
       cache: "no-store",
+      redirect: "error",
       signal: AbortSignal.timeout(9000),
     });
     if (res.status === 412) return null;
@@ -130,6 +152,18 @@ export function makeStore(dbUrl) {
     list: () => read(group),
     get: (id) => read(group + "/" + id),
     save: (id, sealed) => request(group + "/" + id + "/sealed", "PUT", sealed),
+    // Bind only the exact still-existing sealed registration. A concurrent
+    // opt-out or replacement must not be turned back into an enabled record.
+    async bind(id, previous, sealed) {
+      const path = group + "/" + id + "/sealed";
+      const res = await request(path, "GET", undefined, {
+        "X-Firebase-ETag": "true",
+      });
+      if ((await res.json()) !== previous) return false;
+      return !!(await request(path, "PUT", sealed, {
+        "if-match": res.headers.get("etag"),
+      }));
+    },
     remove: (id) => request(group + "/" + id, "DELETE"),
     // Conditional writes prevent duplicate deliveries from concurrent cron requests.
     async claim(id, date) {
