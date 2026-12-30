@@ -64,6 +64,19 @@ export function DeviceRegistration({ uid, loading, error, create }) {
   );
 }
 
+// During rollout the ordinary dashboard must remain available even if automatic
+// enrollment fails. Creating an anonymous identity does NOT approve it.
+export function AutoEnrollDuringTransition({ children }) {
+  useEffect(() => {
+    try {
+      enrollDevice(getDeviceAuth()).catch(() => {});
+    } catch {
+      // The existing public dashboard remains usable while enrollment is staged.
+    }
+  }, []);
+  return children;
+}
+
 export default function DeviceAccessGate({ enrollmentOnly, children }) {
   const [state, setState] = useState({
     loading: true,
@@ -74,23 +87,45 @@ export default function DeviceAccessGate({ enrollmentOnly, children }) {
 
   useEffect(() => {
     let unsubscribe;
+    let active = true;
+    let hadUser = false;
     try {
       auth.current = getDeviceAuth();
       unsubscribe = onAuthStateChanged(
         auth.current,
-        (user) =>
-          setState({
-            loading: false,
-            uid: user?.isAnonymous ? user.uid : null,
-            error: !!user && !user.isAnonymous,
-          }),
-        () => setState({ loading: false, uid: null, error: true }),
+        (user) => {
+          if (!active) return;
+          if (user || enrollmentOnly || hadUser)
+            setState({
+              loading: false,
+              uid: user?.isAnonymous ? user.uid : null,
+              error: !user ? hadUser : !user.isAnonymous,
+            });
+          if (user) hadUser = true;
+        },
+        () => {
+          if (active) setState({ loading: false, uid: null, error: true });
+        },
       );
+      if (!enrollmentOnly)
+        enrollDevice(auth.current)
+          .then((user) => {
+            if (active) {
+              hadUser = true;
+              setState({ loading: false, uid: user.uid, error: false });
+            }
+          })
+          .catch(() => {
+            if (active) setState({ loading: false, uid: null, error: true });
+          });
     } catch {
       setState({ loading: false, uid: null, error: true });
     }
-    return () => unsubscribe?.();
-  }, []);
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [enrollmentOnly]);
 
   async function create() {
     if (!auth.current) return;
