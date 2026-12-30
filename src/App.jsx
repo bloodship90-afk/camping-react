@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import AnalyticsPage from "./components/AnalyticsPage.jsx";
 import DeviceAccessGate, {
+  AutoEnrollDuringTransition,
   DeviceRegistration,
 } from "./components/DeviceAccessGate.jsx";
 import {
@@ -385,8 +386,13 @@ export default function App() {
   );
   const enrollmentOnly =
     new URLSearchParams(window.location.search).get("register-device") === "1";
-  if (demo || mode === "legacy" || (mode === "enroll" && !enrollmentOnly))
-    return <Dashboard />;
+  if (demo || mode === "legacy") return <Dashboard />;
+  if (mode === "enroll" && !enrollmentOnly)
+    return (
+      <AutoEnrollDuringTransition>
+        <Dashboard />
+      </AutoEnrollDuringTransition>
+    );
   if (mode === "invalid")
     return <p role="alert">가족 기기 등록 설정을 확인해 주세요.</p>;
   return (

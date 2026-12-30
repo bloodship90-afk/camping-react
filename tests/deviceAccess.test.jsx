@@ -63,11 +63,11 @@ afterEach(() => {
 });
 
 describe("family browser access", () => {
-  it("keeps dashboard behavior unchanged when optional enrollment is added", () => {
+  it("keeps the ordinary URL usable while automatically enrolling in the background", async () => {
     vi.stubEnv("VITE_DEVICE_ACCESS_MODE", "enroll");
     render(<App />);
     expect(mocks.useReservations).toHaveBeenCalled();
-    expect(mocks.getAuth).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.enroll).toHaveBeenCalledTimes(1));
   });
 
   it("shows registration only, registers after a tap, and copies the UID", async () => {
@@ -90,13 +90,36 @@ describe("family browser access", () => {
     expect(mocks.useReservations).not.toHaveBeenCalled();
   });
 
-  it("does not subscribe to reservations without a session in required mode", async () => {
+  it("automatically enrolls on the same URL before querying in required mode", async () => {
     vi.stubEnv("VITE_DEVICE_ACCESS_MODE", "required");
+    let finish;
+    mocks.enroll.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
     render(<App />);
-    expect(
-      (await screen.findByRole("button", { name: "이 브라우저 등록하기" }))
-        .disabled,
-    ).toBe(false);
+    expect(mocks.useReservations).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.enroll).toHaveBeenCalledTimes(1));
+    expect(mocks.useReservations).not.toHaveBeenCalled();
+    finish({ user: { uid: sampleUid, isAnonymous: true } });
+    await waitFor(() => expect(mocks.useReservations).toHaveBeenCalled());
+  });
+
+  it("keeps ordinary dashboard usable if background enrollment fails", async () => {
+    vi.stubEnv("VITE_DEVICE_ACCESS_MODE", "enroll");
+    mocks.enroll.mockRejectedValueOnce(new Error("network"));
+    render(<App />);
+    await waitFor(() => expect(mocks.enroll).toHaveBeenCalledTimes(1));
+    expect(mocks.useReservations).toHaveBeenCalled();
+  });
+
+  it("fails closed in required mode if signup fails", async () => {
+    vi.stubEnv("VITE_DEVICE_ACCESS_MODE", "required");
+    mocks.enroll.mockRejectedValueOnce(new Error("network"));
+    render(<App />);
+    await screen.findByRole("alert");
     expect(mocks.useReservations).not.toHaveBeenCalled();
   });
 
