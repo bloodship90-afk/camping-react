@@ -38,8 +38,17 @@ export default async function handler(req, res) {
   try {
     const { action, subscription } = req.body || {};
     const authorization = req.headers.authorization;
-    const ownerUid = authorization ? await callerUid(authorization) : null;
-    if ((authorization || enforced || action === "bind") && !ownerUid)
+    let ownerUid = null;
+    if (authorization) {
+      try {
+        ownerUid = await callerUid(authorization);
+      } catch (error) {
+        if (enforced || action === "bind") throw error;
+        // In the still-public enrollment phase, a temporary Identity Toolkit
+        // outage must not break existing opt-in/status/test/disable behavior.
+      }
+    }
+    if ((enforced || action === "bind") && !ownerUid)
       return res.status(403).end();
     if (enforced && !approvedUids().has(ownerUid)) return res.status(403).end();
     const status = await deviceAction(

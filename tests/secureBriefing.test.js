@@ -210,3 +210,38 @@ it("required mode refuses a non-approved client before reading the database or o
   expect(fetcher.mock.calls[0][0]).toContain("accounts:lookup");
   vi.unstubAllGlobals();
 });
+
+it("transitional enrollment phase keeps legacy status available if identity validation is unavailable", async () => {
+  const { default: api } = await import("../api/briefing.js");
+  vi.stubEnv("VITE_DEVICE_ACCESS_MODE", "enroll");
+  vi.stubEnv("CRON_SECRET", "x".repeat(36));
+  vi.stubEnv("VITE_FIREBASE_DATABASE_URL", "https://example.invalid");
+  vi.stubEnv("VITE_FSWC_FIREBASE_API_KEY", "test-key");
+  const fetcher = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("temporary identity failure"))
+    .mockResolvedValue({ ok: true, json: async () => null });
+  vi.stubGlobal("fetch", fetcher);
+  const res = {
+    status: vi.fn().mockReturnThis(),
+    setHeader: vi.fn(),
+    end: vi.fn(),
+    json: vi.fn(),
+  };
+  await api(
+    {
+      method: "POST",
+      headers: {
+        origin: "https://example.invalid",
+        host: "example.invalid",
+        "content-type": "application/json",
+        authorization: "Bearer " + jwt("familyA"),
+      },
+      body: { action: "status", subscription: sub() },
+    },
+    res,
+  );
+  expect(res.status).toHaveBeenLastCalledWith(404);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  vi.unstubAllGlobals();
+});
