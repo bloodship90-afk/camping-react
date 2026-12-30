@@ -17,21 +17,47 @@ async function currentBriefing(store) {
   return briefing(raw);
 }
 
-export async function deviceAction(store, keys, action, value, deliver = send) {
+export async function deviceAction(
+  store,
+  keys,
+  action,
+  value,
+  deliver = send,
+  access = {},
+) {
+  const { ownerUid = null, enforced = false } = access;
+  if (enforced && !ownerUid) return 403;
   const sub = safeSubscription(value);
   if (!sub) return 400;
   const id = deviceId(sub, keys);
+  const oldSealed = (await store.get(id))?.sealed;
+  const registered = unseal(oldSealed, id, keys);
+  if (registered?.ownerUid && ownerUid && registered.ownerUid !== ownerUid)
+    return 403;
+  if (enforced && registered?.ownerUid && registered.ownerUid !== ownerUid)
+    return 403;
   if (action === "enable") {
-    await store.save(id, seal(sub, keys));
+    await store.save(id, seal(sub, keys, ownerUid || registered?.ownerUid));
     return 200;
   }
   if (action === "disable") {
     await store.remove(id);
     return 200;
   }
-  if (action !== "test" && action !== "status") return 400;
-  const registered = unseal((await store.get(id))?.sealed, id, keys);
+  if (action !== "test" && action !== "status" && action !== "bind") return 400;
   if (!registered) return 404;
+  // Rebind only a previously enabled, valid subscription in the current browser;
+  // never create or re-enable one merely because the app opened.
+  if (action === "bind") {
+    if (!ownerUid) return 403;
+    if (
+      !registered.ownerUid &&
+      !(await store.bind(id, oldSealed, seal(sub, keys, ownerUid)))
+    )
+      return 404;
+    return 200;
+  }
+  if (enforced && registered.ownerUid !== ownerUid) return 404;
   if (action === "status") return 200;
   const payload = await currentBriefing(store);
   await deliver(
@@ -42,11 +68,18 @@ export async function deviceAction(store, keys, action, value, deliver = send) {
   return 200;
 }
 
-export async function sendMorning(store, keys, deliver = send) {
+export async function sendMorning(
+  store,
+  keys,
+  deliver = send,
+  approved = null,
+) {
   const devices = Object.entries((await store.list()) || {}).flatMap(
     ([id, record]) => {
       const sub = unseal(record?.sealed, id, keys);
-      return sub ? [{ id, sub, lastSent: record.lastSent }] : [];
+      return sub && (!approved || approved.has(sub.ownerUid))
+        ? [{ id, sub, lastSent: record.lastSent }]
+        : [];
     },
   );
   if (!devices.length) return { sent: 0, failed: 0 };

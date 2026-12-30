@@ -1,3 +1,4 @@
+import { getDeviceAuth } from "../firebase/deviceAuth.js";
 const path = "/api/briefing";
 
 export const isStandalone = () =>
@@ -16,19 +17,41 @@ async function worker() {
   const sw = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
   return sw.active ? sw : navigator.serviceWorker.ready;
 }
-async function request(action, subscription) {
+async function request(action, subscription, knownUser = null) {
+  let token = null;
+  try {
+    const user = knownUser || getDeviceAuth().currentUser;
+    if (user?.isAnonymous) token = await user.getIdToken();
+  } catch {
+    // Transitional mode continues to serve existing registrations.
+  }
+  if (action === "bind" && !token) return false;
   const response = await fetch(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+    },
     body: JSON.stringify({ action, subscription }),
     signal: AbortSignal.timeout(16000),
   });
-  if (action === "status" && response.status === 404) return false;
+  if ((action === "status" || action === "bind") && response.status === 404)
+    return false;
   if (!response.ok || !(await response.json()).ok)
     throw new Error(
       "알림 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.",
     );
   return true;
+}
+
+// After automatic identity enrollment, associate an already enabled push
+// subscription with that verified device. No permission prompt or subscription
+// creation is triggered by opening the app.
+export async function bindExistingPush(user) {
+  if (!pushSupported() || Notification.permission !== "granted") return false;
+  const sw = await worker();
+  const sub = await sw.pushManager.getSubscription();
+  return sub ? request("bind", sub, user) : false;
 }
 
 export function startBriefing() {

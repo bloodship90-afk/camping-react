@@ -148,4 +148,23 @@ describe("family browser access", () => {
     expect(screen.getByRole("alert").textContent).toContain("등록 설정");
     expect(mocks.useReservations).not.toHaveBeenCalled();
   });
+  it("shows only the current device suffix in the installed app without navigating or copying", async () => {
+    vi.stubEnv("VITE_DEVICE_ACCESS_MODE", "required");
+    mocks.auth.currentUser = { uid: sampleUid, isAnonymous: true };
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "관리 메뉴" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "이 기기 등록번호 확인" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("status", { name: "기기 확인번호" }).textContent,
+      ).toContain(sampleUid.slice(-10)),
+    );
+    expect(
+      screen.getByRole("status", { name: "기기 확인번호" }).textContent,
+    ).not.toContain(sampleUid);
+    expect(window.location.pathname).toBe("/");
+    expect(mocks.enroll).not.toHaveBeenCalled();
+  });
 });

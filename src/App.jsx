@@ -5,6 +5,7 @@ import DeviceAccessGate, {
   DeviceRegistration,
 } from "./components/DeviceAccessGate.jsx";
 import {
+  getDeviceAuth,
   isPermissionDenied,
   normalizeDeviceAccessMode,
 } from "./firebase/deviceAuth.js";
@@ -41,6 +42,21 @@ export function CampingApp({ store }) {
   const [showMessage, setShowMessage] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [deviceCode, setDeviceCode] = useState(null);
+  async function showDeviceCode() {
+    setDeviceCode("확인 중…");
+    try {
+      const auth = getDeviceAuth();
+      await auth.authStateReady();
+      setDeviceCode(
+        auth.currentUser?.isAnonymous
+          ? auth.currentUser.uid.slice(-10)
+          : "아직 등록되지 않았어요.",
+      );
+    } catch {
+      setDeviceCode("등록 상태를 확인하지 못했어요.");
+    }
+  }
   const [installPrompt, setInstallPrompt] = useState(null);
   useEffect(() => {
     function offer(event) {
@@ -197,6 +213,16 @@ export function CampingApp({ store }) {
           >
             앱 설치 · 아침 브리핑
           </button>
+          {!store.isDemo && (
+            <>
+              <button onClick={showDeviceCode}>이 기기 등록번호 확인</button>
+              {deviceCode !== null && (
+                <p role="status" aria-label="기기 확인번호">
+                  이 기기 번호: <strong>{deviceCode}</strong>
+                </p>
+              )}
+            </>
+          )}
           <button
             disabled={!store.loaded}
             onClick={() => {
